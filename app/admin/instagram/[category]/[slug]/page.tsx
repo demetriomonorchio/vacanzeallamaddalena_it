@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { adminSecret, igLib, isAdmin } from "@/lib/instagram-admin";
+import { guidesByCategory, type Category } from "@/lib/categories";
+import standalonePosts from "@/data/instagram-standalone.json";
+import { adminSecret, igLib, isAdmin, type IgGuide } from "@/lib/instagram-admin";
 import {
   formatPublishedAt,
   formatPublishLong,
@@ -21,6 +23,43 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const CATEGORIES = new Set(["isole", "attivita", "guida", "utilities", "consapevolezza"]);
+
+/** Articolo intero legacy (pubblicato prima dello split sezioni). */
+function resolveLegacyGuide(category: string, slug: string): IgGuide | null {
+  if (slug.includes("--")) return null;
+
+  if (category === "consapevolezza") {
+    const hit = standalonePosts.find(
+      (item) => item.articleSlug === slug || item.slug === slug
+    );
+    if (!hit) return null;
+    return {
+      category,
+      slug,
+      title: hit.title,
+      excerpt: hit.excerpt,
+      articleSlug: hit.articleSlug || slug,
+    };
+  }
+
+  if (!(category in guidesByCategory)) return null;
+  const entry = guidesByCategory[category as Category].find((guide) => guide.slug === slug);
+  if (!entry) return null;
+  return {
+    category,
+    slug,
+    title: entry.title.it,
+    excerpt: entry.excerpt.it,
+  };
+}
+
+function publicArticleHref(category: string, slug: string, guide: IgGuide) {
+  if (category === "consapevolezza") {
+    return `/it/${guide.articleSlug || slug.split("--")[0] || slug}`;
+  }
+  const articleSlug = guide.articleSlug || (slug.includes("--") ? slug.split("--")[0] : slug);
+  return `/it/${category}/${articleSlug}`;
+}
 
 export default async function InstagramPreviewPage({
   params,
@@ -49,9 +88,13 @@ export default async function InstagramPreviewPage({
   await lib.ensureScheduleSeeded(instagramSchedule);
   await lib.ensureReelSeeded(instagramReelSeed);
   await lib.ensureSectionPostsSeeded("2027-01-17");
-  const guide = lib.loadGuides().find((item) => item.category === category && item.slug === slug);
+
+  const guide =
+    lib.loadGuides().find((item) => item.category === category && item.slug === slug) ||
+    resolveLegacyGuide(category, slug);
   if (!guide) notFound();
 
+  const isLegacyWhole = !guide.articleSlug && !guide.sectionBasename && !slug.includes("--");
   const queue = await lib.readQueue();
   const saved = queue.items.find((item) => item.id === `${category}/${slug}`);
   let draftError = "";
@@ -64,6 +107,7 @@ export default async function InstagramPreviewPage({
 
   const imageSrc = draft?.imageUrl.replace("https://vacanzeallamaddalena.it", "") ?? "";
   const scheduledFor = saved?.scheduledFor;
+  const siteHref = publicArticleHref(category, slug, guide);
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-12">
@@ -74,6 +118,21 @@ export default async function InstagramPreviewPage({
         <LogoutButton />
       </div>
       <h1 className="mt-6 font-serif text-4xl text-mare">{guide.title}</h1>
+      {isLegacyWhole ? (
+        <p className="mt-2 text-xs text-slate/55">
+          Articolo completo (pubblicato prima dello split in sezioni)
+        </p>
+      ) : null}
+      <p className="mt-2 text-sm">
+        <Link
+          href={siteHref}
+          target="_blank"
+          rel="noreferrer"
+          className="text-mare underline underline-offset-2"
+        >
+          Apri articolo sul sito
+        </Link>
+      </p>
       {saved?.status === "published" && saved.publishedAt ? (
         <p className="mt-3 text-sm text-slate/70">
           Pubblicato {formatPublishedAt(saved.publishedAt)}
