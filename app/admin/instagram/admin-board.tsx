@@ -109,7 +109,7 @@ export function AdminBoard({
   posts: BoardPost[];
   articleOrderByCategory: Record<string, string[]>;
 }) {
-  const [filter, setFilter] = useState<FilterId>("todo");
+  const [filter, setFilter] = useState<FilterId>("all");
 
   const counts = useMemo(() => {
     const base: Record<FilterId, number> = {

@@ -93,7 +93,7 @@ export default async function InstagramAdminPage() {
   const byId = new Map(queue.items.map((item: IgDraft) => [item.id, item]));
   const today = romeToday();
 
-  const posts: BoardPost[] = guides.map((guide) => {
+  const postsFromGuides: BoardPost[] = guides.map((guide) => {
     const id = `${guide.category}/${guide.slug}`;
     const row = byId.get(id);
     const articleSlug = articleSlugOf(guide);
@@ -119,6 +119,36 @@ export default async function InstagramAdminPage() {
       statusLabel: statusLabel(row, kind),
     };
   });
+
+  // Articoli interi già pubblicati (prima dello split sezioni) restano in coda DB
+  // ma non sono più nelle guide: li rimettiamo in board/calendario/conteggi.
+  const guideIds = new Set(postsFromGuides.map((post) => post.id));
+  const legacyPublished: BoardPost[] = queue.items
+    .filter((item) => !guideIds.has(item.id) && item.status === "published")
+    .map((item) => {
+      const articleSlug = item.slug.includes("--")
+        ? item.slug.slice(0, item.slug.indexOf("--"))
+        : item.slug;
+      const parent = articleTitle(item.category, articleSlug);
+      const kind = statusKind(item, today);
+      return {
+        id: item.id,
+        category: item.category,
+        title: `${parent} (completo)`,
+        calendarTitle: `${parent} (completo)`,
+        articleSlug,
+        articleTitle: parent,
+        articleHref: articleHref(item.category, articleSlug),
+        scheduledFor: item.scheduledFor || item.publishedAt?.slice(0, 10),
+        publishedAt: item.publishedAt,
+        status: item.status,
+        reelStatus: item.reelStatus,
+        kind,
+        statusLabel: statusLabel(item, kind),
+      };
+    });
+
+  const posts = [...postsFromGuides, ...legacyPublished];
 
   const articleOrderByCategory: Record<string, string[]> = {
     isole: guidesByCategory.isole.map((guide) => guide.slug),
