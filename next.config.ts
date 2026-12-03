@@ -2,8 +2,20 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
-    "/admin/instagram": ["./content/it/**/*.md"],
-    "/admin/instagram/[category]/[slug]": ["./content/it/**/*.md"],
+    "/admin/instagram": [
+      "./content/it/**/*.md",
+      "./data/instagram-standalone.json",
+      "./data/instagram-section-sources.json",
+      "./data/image-index.json",
+      "./public/images/**/*",
+    ],
+    "/admin/instagram/[category]/[slug]": [
+      "./content/it/**/*.md",
+      "./data/instagram-standalone.json",
+      "./data/instagram-section-sources.json",
+      "./data/image-index.json",
+      "./public/images/**/*",
+    ],
   },
   images: {
     formats: ["image/avif", "image/webp"],
