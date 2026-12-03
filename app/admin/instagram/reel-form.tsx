@@ -84,7 +84,9 @@ export function ReelBadge({ status }: { status?: string }) {
   return (
     <span
       className={
-        status === "done" ? "text-xs text-emerald-700" : "text-xs font-medium text-amber-800"
+        status === "done"
+          ? "inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800"
+          : "inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900"
       }
     >
       Reel {status === "done" ? "fatto" : "da fare"}

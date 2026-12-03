@@ -34,7 +34,10 @@ export function LoginForm() {
 export function LogoutButton() {
   return (
     <form action={logout}>
-      <button type="submit" className="text-sm text-slate/70 underline">
+      <button
+        type="submit"
+        className="rounded-full bg-white/80 px-3 py-1.5 text-xs font-medium text-slate/70 ring-1 ring-mare/10 transition hover:text-mare"
+      >
         Esci
       </button>
     </form>
