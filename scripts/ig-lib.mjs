@@ -3,6 +3,7 @@ import path from "path";
 import { neon } from "@neondatabase/serverless";
 import imageRels from "../data/image-index.json" with { type: "json" };
 import standalonePosts from "../data/instagram-standalone.json" with { type: "json" };
+import sectionSources from "../data/instagram-section-sources.json" with { type: "json" };
 
 const IMAGE_RELS = new Set(imageRels);
 
@@ -103,26 +104,134 @@ export function isStandaloneGuide(guide) {
   return guide?.category === "consapevolezza";
 }
 
+/** Post generato da una sezione ## (slug: articolo--basename). */
+export function parseSectionSlug(slug) {
+  const idx = String(slug || "").indexOf("--");
+  if (idx <= 0) return null;
+  return {
+    articleSlug: slug.slice(0, idx),
+    sectionBasename: slug.slice(idx + 2),
+  };
+}
+
+export function isSectionGuide(guide) {
+  if (guide?.articleSlug && guide?.sectionBasename) return true;
+  if (isStandaloneGuide(guide) && standaloneMeta(guide.slug)?.sectionBasename) return true;
+  return Boolean(parseSectionSlug(guide?.slug));
+}
+
+export function articleSlugFor(guide) {
+  if (guide?.articleSlug) return guide.articleSlug;
+  const meta = isStandaloneGuide(guide) ? standaloneMeta(guide.slug) : null;
+  if (meta?.articleSlug) return meta.articleSlug;
+  const parsed = parseSectionSlug(guide?.slug);
+  if (parsed) return parsed.articleSlug;
+  return guide.slug;
+}
+
+export function sectionBasenameFor(guide) {
+  if (guide?.sectionBasename) return guide.sectionBasename;
+  const meta = isStandaloneGuide(guide) ? standaloneMeta(guide.slug) : null;
+  if (meta?.sectionBasename) return meta.sectionBasename;
+  return parseSectionSlug(guide?.slug)?.sectionBasename || null;
+}
+
 export function pageUrlFor(guide) {
   if (isStandaloneGuide(guide)) {
-    const meta = standaloneMeta(guide.slug);
-    const articleSlug = meta?.articleSlug || guide.slug;
-    return `${SITE}/it/${articleSlug}`;
+    return `${SITE}/it/${articleSlugFor(guide)}`;
+  }
+  if (isSectionGuide(guide)) {
+    return `${SITE}/it/${guide.category}/${articleSlugFor(guide)}`;
   }
   return `${SITE}/it/${guide.category}/${guide.slug}`;
 }
 
 export function contentPathFor(guide) {
   if (isStandaloneGuide(guide)) {
-    const meta = standaloneMeta(guide.slug);
-    const articleSlug = meta?.articleSlug || guide.slug;
-    return path.join(process.cwd(), "content", "it", `${articleSlug}.md`);
+    return path.join(process.cwd(), "content", "it", `${articleSlugFor(guide)}.md`);
+  }
+  if (isSectionGuide(guide)) {
+    return path.join(
+      process.cwd(),
+      "content",
+      "it",
+      guide.category,
+      `${articleSlugFor(guide)}.md`
+    );
   }
   return path.join(process.cwd(), "content", "it", guide.category, `${guide.slug}.md`);
 }
 
 function standaloneMeta(slug) {
   return standalonePosts.find((item) => item.slug === slug) || null;
+}
+
+function displayHeading(heading) {
+  return heading.replace(/\s*\|\s*[a-zA-Z0-9][-a-zA-Z0-9]*\s*$/, "").trim();
+}
+
+function resolveSectionSourceArticles() {
+  const articles = [];
+  for (const source of sectionSources) {
+    if (source.slug === "*") {
+      const dir = path.join(process.cwd(), "content", "it", source.category);
+      if (!fs.existsSync(dir)) continue;
+      for (const file of fs.readdirSync(dir)) {
+        if (!file.endsWith(".md")) continue;
+        articles.push({ category: source.category, slug: file.replace(/\.md$/, "") });
+      }
+      continue;
+    }
+    articles.push({ category: source.category, slug: source.slug });
+  }
+  return articles;
+}
+
+/** Articoli espansi in post-per-sezione (niente bozza “intera” in admin). */
+export function sectionExpandedArticleIds() {
+  return new Set(resolveSectionSourceArticles().map((a) => `${a.category}/${a.slug}`));
+}
+
+export function loadSectionGuides() {
+  const guides = [];
+  for (const article of resolveSectionSourceArticles()) {
+    const mdPath = path.join(
+      process.cwd(),
+      "content",
+      "it",
+      article.category,
+      `${article.slug}.md`
+    );
+    if (!fs.existsSync(mdPath)) continue;
+    const raw = fs.readFileSync(mdPath, "utf8");
+    for (const section of listSections(raw)) {
+      if (!findImage(article.category, article.slug, section.basename)) continue;
+      guides.push({
+        category: article.category,
+        slug: `${article.slug}--${section.basename}`,
+        articleSlug: article.slug,
+        sectionBasename: section.basename,
+        title: displayHeading(section.heading),
+        excerpt: section.paragraph.slice(0, 220),
+      });
+    }
+  }
+  return guides;
+}
+
+/** Mar/sab a partire da startISO (es. 2027-01-17). */
+export function nextPublishDates(startISO, count) {
+  const dates = [];
+  const [y, m, d] = startISO.split("-").map(Number);
+  const cursor = new Date(Date.UTC(y, m - 1, d, 12));
+  while (dates.length < count) {
+    const day = cursor.getUTCDay(); // 0 dom … 6 sab
+    if (day === 2 || day === 6) {
+      dates.push(cursor.toISOString().slice(0, 10));
+    }
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return dates;
 }
 
 /** Estrae sezioni ## con paragrafo guida (prima del blocco liste) e basename immagine. */
@@ -172,10 +281,10 @@ export function listSections(raw) {
 }
 
 function sectionForGuide(raw, guide) {
-  const meta = standaloneMeta(guide.slug);
   const sections = listSections(raw);
-  if (!meta?.sectionBasename) return sections[0] || null;
-  const wanted = meta.sectionBasename
+  const wantedRaw = sectionBasenameFor(guide);
+  if (!wantedRaw) return sections[0] || null;
+  const wanted = wantedRaw
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .toLowerCase();
@@ -266,6 +375,7 @@ export function loadGuides() {
   const block = src.slice(start, end === -1 ? undefined : end);
   const categories = ["isole", "attivita", "guida", "utilities"];
   const guides = [];
+  const expanded = sectionExpandedArticleIds();
 
   for (let i = 0; i < categories.length; i++) {
     const category = categories[i];
@@ -278,6 +388,8 @@ export function loadGuides() {
     const re =
       /slug:\s*"([^"]+)"[\s\S]*?title:\s*\{\s*it:\s*"((?:\\.|[^"\\])*)"[\s\S]*?excerpt:\s*\{\s*it:\s*"((?:\\.|[^"\\])*)"/g;
     for (const match of slice.matchAll(re)) {
+      const id = `${category}/${match[1]}`;
+      if (expanded.has(id)) continue;
       guides.push({
         category,
         slug: match[1],
@@ -287,15 +399,68 @@ export function loadGuides() {
     }
   }
 
+  guides.push(...loadSectionGuides());
+
   for (const item of standalonePosts) {
     guides.push({
       category: item.category,
       slug: item.slug,
       title: item.title,
       excerpt: item.excerpt,
+      articleSlug: item.articleSlug,
+      sectionBasename: item.sectionBasename,
     });
   }
   return guides;
+}
+
+/**
+ * Crea/data i post sezione (Caprera, attività, guida) senza sovrascrivere
+ * date già presenti. Rimuove bozze “articolo intero” non pubblicate.
+ */
+export async function ensureSectionPostsSeeded(startISO = "2027-01-17") {
+  const sectionGuides = loadSectionGuides();
+  const queue = await readQueue();
+  const byId = new Map(queue.items.map((item) => [item.id, item]));
+  const expanded = sectionExpandedArticleIds();
+
+  for (const id of expanded) {
+    const existing = byId.get(id);
+    if (existing && existing.status !== "published") {
+      const sql = getSql();
+      await readyDb();
+      await sql`DELETE FROM instagram_posts WHERE id = ${id} AND status <> 'published'`;
+    }
+  }
+
+  const missing = [];
+  for (const guide of sectionGuides) {
+    const id = `${guide.category}/${guide.slug}`;
+    const existing = byId.get(id);
+    if (existing?.scheduledFor) continue;
+    missing.push(guide);
+  }
+
+  const dates = nextPublishDates(startISO, missing.length);
+  for (let i = 0; i < missing.length; i++) {
+    const guide = missing[i];
+    const id = `${guide.category}/${guide.slug}`;
+    await saveQueueItem({
+      id,
+      category: guide.category,
+      slug: guide.slug,
+      status: "draft",
+      scheduledFor: dates[i],
+      imageUrl: "",
+      pageUrl: pageUrlFor(guide),
+      author: "",
+      authorLink: "",
+      hashtags: [],
+      caption: "",
+      updatedAt: new Date().toISOString(),
+    });
+  }
+  return { created: missing.length, total: sectionGuides.length };
 }
 
 export function resolveGuide(arg) {
@@ -419,10 +584,13 @@ function findGuideImage(guide, basename) {
   if (preferred) {
     const preferredUrl = folder
       ? findImage(folder[0], folder[1], preferred)
-      : findImage(guide.category, guide.slug, preferred);
+      : findImage(guide.category, articleSlugFor(guide), preferred);
     if (preferredUrl) return preferredUrl;
   }
   if (folder) return findImage(folder[0], folder[1], basename);
+  if (isSectionGuide(guide)) {
+    return findImage(guide.category, articleSlugFor(guide), basename);
+  }
   return findImage(guide.category, guide.slug, basename);
 }
 
@@ -634,7 +802,10 @@ export function buildDraft(guide) {
     throw new Error(`File non trovato: ${path.relative(process.cwd(), mdPath)}`);
   }
   const raw = fs.readFileSync(mdPath, "utf8");
-  const section = isStandaloneGuide(guide) ? sectionForGuide(raw, guide) : firstSection(raw);
+  const section =
+    isStandaloneGuide(guide) || isSectionGuide(guide)
+      ? sectionForGuide(raw, guide)
+      : firstSection(raw);
   if (!section?.paragraph || !section?.basename) {
     throw new Error("Nella guida manca il primo paragrafo o il primo titolo di sezione.");
   }

@@ -84,6 +84,7 @@ export default async function InstagramAdminPage() {
   const lib = await igLib();
   await lib.ensureScheduleSeeded(instagramSchedule);
   await lib.ensureReelSeeded(instagramReelSeed);
+  await lib.ensureSectionPostsSeeded("2027-01-17");
   const guides = lib.loadGuides();
   const queue = await lib.readQueue();
   const byId = new Map(queue.items.map((item: IgDraft) => [item.id, item]));

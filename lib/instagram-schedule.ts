@@ -13,14 +13,9 @@ export const instagramSchedule = [
   { date: "2026-11-10", category: "isole", slug: "spiagge-budelli-spargi" },
   { date: "2026-11-14", category: "guida", slug: "venti" },
   { date: "2026-11-17", category: "isole", slug: "isole-minori" },
-  // da pubblicare nov–dic 2026
-  { date: "2026-11-15", category: "guida", slug: "spiagge" },
-  { date: "2026-11-18", category: "attivita", slug: "tour-barca" },
+  // utilities ancora come articolo intero
   { date: "2026-11-22", category: "utilities", slug: "parco-nazionale" },
-  { date: "2026-11-25", category: "attivita", slug: "trekking" },
-  { date: "2026-11-29", category: "guida", slug: "luce-fotografia" },
   { date: "2026-12-02", category: "utilities", slug: "vivere-il-borgo" },
-  { date: "2026-12-06", category: "guida", slug: "food" },
   { date: "2026-12-09", category: "utilities", slug: "ecologia" },
   { date: "2026-12-13", category: "utilities", slug: "servizi" },
   // consapevolezza: 3 post per articolo (sezioni)
@@ -33,11 +28,7 @@ export const instagramSchedule = [
   { date: "2027-01-06", category: "consapevolezza", slug: "bandiere-blu-teulada" },
   { date: "2027-01-10", category: "consapevolezza", slug: "bandiere-blu-elenco" },
   { date: "2027-01-13", category: "consapevolezza", slug: "bandiere-blu-sostenibilita" },
-  // febbraio 2027 (blocco mare / primavera)
-  { date: "2027-02-10", category: "attivita", slug: "vela" },
-  { date: "2027-02-14", category: "attivita", slug: "diving-snorkeling" },
-  { date: "2027-02-17", category: "attivita", slug: "kayak-sport-acquatici" },
-  { date: "2027-02-21", category: "attivita", slug: "puntiimmersione" },
+  // Caprera + attività + guida: post per sezione → seed dinamico (ensureSectionPostsSeeded)
 ] as const;
 
 export type ScheduledPost = (typeof instagramSchedule)[number];

@@ -1,7 +1,5 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
-import { guidesByCategory, type Category } from "@/lib/categories";
-import standalonePosts from "@/data/instagram-standalone.json";
 
 const COOKIE = "ig_admin";
 
@@ -47,6 +45,7 @@ type IgLib = {
   publishDraft: (item: IgDraft) => Promise<{ permalink: string; facebookPermalink: string }>;
   ensureScheduleSeeded: (slots: readonly ScheduleSlot[]) => Promise<void>;
   ensureReelSeeded: (seeds: readonly ReelSeed[]) => Promise<void>;
+  ensureSectionPostsSeeded: (startISO?: string) => Promise<{ created: number; total: number }>;
   updateScheduledFor: (id: string, date: string) => Promise<void>;
   updateReel: (id: string, reelStatus: string, reelNotes: string) => Promise<void>;
 };
@@ -82,27 +81,8 @@ export function adminCookie(secret: string) {
   };
 }
 
-function guideList(): IgGuide[] {
-  const guides: IgGuide[] = (Object.keys(guidesByCategory) as Category[]).flatMap((category) =>
-    guidesByCategory[category].map((guide) => ({
-      category,
-      slug: guide.slug,
-      title: guide.title.it,
-      excerpt: guide.excerpt.it,
-    }))
-  );
-  for (const item of standalonePosts) {
-    guides.push({
-      category: item.category,
-      slug: item.slug,
-      title: item.title,
-      excerpt: item.excerpt,
-    });
-  }
-  return guides;
-}
-
 export async function igLib(): Promise<IgLib> {
   const lib = (await import("@/scripts/ig-lib.mjs")) as IgLib;
-  return { ...lib, loadGuides: guideList };
+  // loadGuides da ig-lib: sezioni Caprera/attività/guida + consapevolezza + resto
+  return lib as IgLib;
 }

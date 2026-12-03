@@ -48,6 +48,7 @@ export default async function InstagramPreviewPage({
   const lib = await igLib();
   await lib.ensureScheduleSeeded(instagramSchedule);
   await lib.ensureReelSeeded(instagramReelSeed);
+  await lib.ensureSectionPostsSeeded("2027-01-17");
   const guide = lib.loadGuides().find((item) => item.category === category && item.slug === slug);
   if (!guide) notFound();
 
