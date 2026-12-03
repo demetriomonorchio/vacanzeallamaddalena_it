@@ -1,26 +1,92 @@
 [
   {
     "category": "consapevolezza",
-    "slug": "rispetto-ambiente",
-    "title": "Il Paradiso non merita un filtro",
-    "excerpt": "Guida pratica per proteggere spiagge e mare dai mozziconi: numeri reali e azioni semplici da applicare subito.",
+    "slug": "rispetto-ambiente-numeri",
+    "articleSlug": "rispetto-ambiente",
+    "sectionBasename": "i-numeri-di",
+    "title": "Mozziconi: i numeri di un'invasione invisibile",
+    "excerpt": "50 miliardi di filtri l'anno in Italia: quanto pesano su spiagge come Budelli e perché contano a La Maddalena.",
+    "imageFolder": ["utilities", "ecologia"],
+    "imageBasename": "i-numeri-di"
+  },
+  {
+    "category": "consapevolezza",
+    "slug": "rispetto-ambiente-perche",
+    "articleSlug": "rispetto-ambiente",
+    "sectionBasename": "perche-un",
+    "title": "Perché un mozzicone in spiaggia è un disastro",
+    "excerpt": "Acetato di cellulosa, acqua contaminata e fauna: cosa succede quando un filtro resta sulla sabbia.",
+    "imageFolder": ["utilities", "ecologia"],
+    "imageBasename": "perche-un-mozzicone"
+  },
+  {
+    "category": "consapevolezza",
+    "slug": "rispetto-ambiente-decalogo",
+    "articleSlug": "rispetto-ambiente",
+    "sectionBasename": "il-decalogo-del",
+    "title": "Il decalogo del turista consapevole",
+    "excerpt": "Posacenere tascabile, stazioni di raccolta e cinque gesti semplici per proteggere l'arcipelago.",
     "imageFolder": ["utilities", "ecologia"],
     "imageBasename": "il-decalogo-del"
   },
   {
     "category": "consapevolezza",
-    "slug": "tramonto-responsabile",
-    "title": "Il tramonto perfetto, senza bottiglie",
-    "excerpt": "Guida pratica per goderti il tramonto a La Maddalena in modo responsabile, senza lasciare vetro sulle scogliere.",
+    "slug": "tramonto-responsabile-ebbrezza",
+    "articleSlug": "tramonto-responsabile",
+    "sectionBasename": "l-ebbrezza-della-bellezza",
+    "title": "Tramonto: l'ebbrezza della bellezza, non dell'eccesso",
+    "excerpt": "Brindare al sole che cala sì, ma con lucidità: il panorama resta il protagonista.",
+    "imageFolder": ["utilities", "ecologia"],
+    "imageBasename": "l-ebbrezza-della-bellezza"
+  },
+  {
+    "category": "consapevolezza",
+    "slug": "tramonto-responsabile-vetro",
+    "articleSlug": "tramonto-responsabile",
+    "sectionBasename": "il-vetro-un",
+    "title": "Il vetro: un ospite sgradito sulle scogliere",
+    "excerpt": "Ferite, effetto lente, millenni di degrado: perché le bottiglie non restano a Punta Tegge.",
+    "imageFolder": ["utilities", "ecologia"],
+    "imageBasename": "il-vetro-un"
+  },
+  {
+    "category": "consapevolezza",
+    "slug": "tramonto-responsabile-decalogo",
+    "articleSlug": "tramonto-responsabile",
+    "sectionBasename": "il-decalogo-tur",
+    "title": "Decalogo del brindisi responsabile al tramonto",
+    "excerpt": "Porta via ciò che porti, non nascondere rifiuti nel granito: cinque regole da custode del tramonto.",
     "imageFolder": ["utilities", "ecologia"],
     "imageBasename": "il-decalogo-tur"
   },
   {
     "category": "consapevolezza",
-    "slug": "bandiere-blu-2026-sardegna",
-    "title": "Bandiere Blu 2026 in Sardegna",
-    "excerpt": "Diciassette località premiate dalla FEE, con Teulada new entry: l'elenco per aree e cosa significa per chi ama il mare.",
+    "slug": "bandiere-blu-teulada",
+    "articleSlug": "bandiere-blu-2026-sardegna",
+    "sectionBasename": "la-perla-di-teulada",
+    "title": "Bandiere Blu 2026: Teulada new entry",
+    "excerpt": "La località del sud-ovest entra tra le eccellenze FEE: acque, depurazione e gestione rifiuti.",
     "imageFolder": ["utilities", "ecologia"],
-    "imageBasename": "bandiere-blu-2026-sardegna"
+    "imageBasename": "la-perla-di-teulada"
+  },
+  {
+    "category": "consapevolezza",
+    "slug": "bandiere-blu-elenco",
+    "articleSlug": "bandiere-blu-2026-sardegna",
+    "sectionBasename": "lelenco-delle-eccellenze",
+    "title": "Le 17 Bandiere Blu della Sardegna 2026",
+    "excerpt": "Da La Maddalena a Calasetta: l'elenco completo per aree, Gallura inclusa.",
+    "imageFolder": ["utilities", "ecologia"],
+    "imageBasename": "lelenco-delle-eccellenze"
+  },
+  {
+    "category": "consapevolezza",
+    "slug": "bandiere-blu-sostenibilita",
+    "articleSlug": "bandiere-blu-2026-sardegna",
+    "sectionBasename": "perche-sardegna-vince",
+    "title": "Perché la Sardegna vince sulla sostenibilità",
+    "excerpt": "33 criteri FEE, acque eccellenti e biodiversità: cosa c'è dietro al vessillo blu.",
+    "imageFolder": ["utilities", "ecologia"],
+    "imageBasename": "perche-sardegna-vince"
   }
 ]

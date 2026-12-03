@@ -104,19 +104,90 @@ export function isStandaloneGuide(guide) {
 }
 
 export function pageUrlFor(guide) {
-  if (isStandaloneGuide(guide)) return `${SITE}/it/${guide.slug}`;
+  if (isStandaloneGuide(guide)) {
+    const meta = standaloneMeta(guide.slug);
+    const articleSlug = meta?.articleSlug || guide.slug;
+    return `${SITE}/it/${articleSlug}`;
+  }
   return `${SITE}/it/${guide.category}/${guide.slug}`;
 }
 
 export function contentPathFor(guide) {
   if (isStandaloneGuide(guide)) {
-    return path.join(process.cwd(), "content", "it", `${guide.slug}.md`);
+    const meta = standaloneMeta(guide.slug);
+    const articleSlug = meta?.articleSlug || guide.slug;
+    return path.join(process.cwd(), "content", "it", `${articleSlug}.md`);
   }
   return path.join(process.cwd(), "content", "it", guide.category, `${guide.slug}.md`);
 }
 
 function standaloneMeta(slug) {
   return standalonePosts.find((item) => item.slug === slug) || null;
+}
+
+/** Estrae sezioni ## con paragrafo guida (prima del blocco liste) e basename immagine. */
+export function listSections(raw) {
+  const body = raw.replace(/^---[\s\S]*?---/, "");
+  const lines = body.split(/\r?\n/);
+  const sections = [];
+  let heading = "";
+  let paragraph = [];
+  let stopped = false;
+
+  const flush = () => {
+    if (!heading) return;
+    const text = paragraph.join(" ").trim();
+    const basename = imageBasename(heading);
+    if (text && basename) {
+      sections.push({ heading, paragraph: text, basename });
+    }
+    paragraph = [];
+    stopped = false;
+  };
+
+  for (const line of lines) {
+    if (line.startsWith("# ")) continue;
+    if (line.startsWith("## ")) {
+      flush();
+      heading = line.slice(3).trim();
+      continue;
+    }
+    if (!heading || stopped) continue;
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith("### ") || trimmed.startsWith(">") || trimmed.startsWith("|")) {
+      if (paragraph.length) stopped = true;
+      continue;
+    }
+    if (/^[-*]\s+/.test(trimmed) || /^\d+\.\s+/.test(trimmed)) {
+      if (paragraph.length) stopped = true;
+      continue;
+    }
+    paragraph.push(trimmed);
+    // un paragrafo guida basta per il caption IG
+    if (paragraph.length >= 2) stopped = true;
+  }
+  flush();
+  return sections;
+}
+
+function sectionForGuide(raw, guide) {
+  const meta = standaloneMeta(guide.slug);
+  const sections = listSections(raw);
+  if (!meta?.sectionBasename) return sections[0] || null;
+  const wanted = meta.sectionBasename
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
+  const hit =
+    sections.find((section) => {
+      const base = section.basename
+        .normalize("NFD")
+        .replace(/\p{M}/gu, "")
+        .toLowerCase();
+      return base === wanted || base.startsWith(wanted) || wanted.startsWith(base);
+    }) || null;
+  return hit || sections[0] || null;
 }
 
 const FILL_TAGS = [
@@ -563,22 +634,36 @@ export function buildDraft(guide) {
     throw new Error(`File non trovato: ${path.relative(process.cwd(), mdPath)}`);
   }
   const raw = fs.readFileSync(mdPath, "utf8");
-  const section = firstSection(raw);
-  if (!section.paragraph || !section.basename) {
+  const section = isStandaloneGuide(guide) ? sectionForGuide(raw, guide) : firstSection(raw);
+  if (!section?.paragraph || !section?.basename) {
     throw new Error("Nella guida manca il primo paragrafo o il primo titolo di sezione.");
   }
   const imageUrl = findGuideImage(guide, section.basename);
   if (!imageUrl) throw new Error(`Foto non trovata per ${section.basename}`);
 
   const meta = parseFrontmatter(raw);
-  const credit = meta.polaroid[section.basename] ?? {};
+  const creditKeys = Object.keys(meta.polaroid || {});
+  const credit =
+    meta.polaroid[section.basename] ||
+    meta.polaroid[
+      creditKeys.find((key) => {
+        const a = key.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+        const b = section.basename.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+        return a === b || a.startsWith(b) || b.startsWith(a);
+      }) || ""
+    ] ||
+    {};
   const author = credit.author || meta.author || "";
   const authorLink = credit.authorLink || meta.authorLink || "";
   const hashtags = buildHashtags(guide.excerpt, guide.category);
   const pageUrl = pageUrlFor(guide);
+  const paragraph = section.paragraph
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/^[-*]\s+/gm, "")
+    .replace(/^\d+\.\s+/gm, "");
   const caption = buildCaption({
     title: guide.title,
-    paragraph: section.paragraph,
+    paragraph: paragraph.slice(0, 900),
     pageUrl,
     author,
     authorLink,

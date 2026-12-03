@@ -23,10 +23,16 @@ export const instagramSchedule = [
   { date: "2026-12-06", category: "guida", slug: "food" },
   { date: "2026-12-09", category: "utilities", slug: "ecologia" },
   { date: "2026-12-13", category: "utilities", slug: "servizi" },
-  // articoli consapevolezza (pagine standalone)
-  { date: "2026-12-16", category: "consapevolezza", slug: "rispetto-ambiente" },
-  { date: "2026-12-20", category: "consapevolezza", slug: "tramonto-responsabile" },
-  { date: "2027-01-10", category: "consapevolezza", slug: "bandiere-blu-2026-sardegna" },
+  // consapevolezza: 3 post per articolo (sezioni)
+  { date: "2026-12-16", category: "consapevolezza", slug: "rispetto-ambiente-numeri" },
+  { date: "2026-12-18", category: "consapevolezza", slug: "rispetto-ambiente-perche" },
+  { date: "2026-12-20", category: "consapevolezza", slug: "rispetto-ambiente-decalogo" },
+  { date: "2026-12-23", category: "consapevolezza", slug: "tramonto-responsabile-ebbrezza" },
+  { date: "2026-12-27", category: "consapevolezza", slug: "tramonto-responsabile-vetro" },
+  { date: "2026-12-30", category: "consapevolezza", slug: "tramonto-responsabile-decalogo" },
+  { date: "2027-01-06", category: "consapevolezza", slug: "bandiere-blu-teulada" },
+  { date: "2027-01-10", category: "consapevolezza", slug: "bandiere-blu-elenco" },
+  { date: "2027-01-13", category: "consapevolezza", slug: "bandiere-blu-sostenibilita" },
   // febbraio 2027 (blocco mare / primavera)
   { date: "2027-02-10", category: "attivita", slug: "vela" },
   { date: "2027-02-14", category: "attivita", slug: "diving-snorkeling" },
