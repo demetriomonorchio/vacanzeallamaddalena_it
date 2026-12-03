@@ -691,6 +691,51 @@ export async function updateScheduledFor(id, date) {
   `;
 }
 
+/** Segna pubblicato a mano (già uscito su IG/FB, senza richiamare l'API). */
+export async function markAsPublished(id, publishedAtIso) {
+  await readyDb();
+  const [category, slug] = String(id).split("/");
+  if (!category || !slug) throw new Error(`Id non valido: ${id}`);
+  const publishedAt = publishedAtIso ? new Date(publishedAtIso) : new Date();
+  if (Number.isNaN(publishedAt.getTime())) throw new Error(`Data non valida: ${publishedAtIso}`);
+
+  const sql = getSql();
+  await sql`
+    INSERT INTO instagram_posts (id, category, slug, status, published_at, scheduled_for, updated_at)
+    VALUES (
+      ${id},
+      ${category},
+      ${slug},
+      'published',
+      ${publishedAt},
+      ${publishedAt.toISOString().slice(0, 10)},
+      NOW()
+    )
+    ON CONFLICT (id) DO UPDATE SET
+      status = 'published',
+      published_at = EXCLUDED.published_at,
+      scheduled_for = COALESCE(instagram_posts.scheduled_for, EXCLUDED.scheduled_for),
+      updated_at = NOW()
+  `;
+}
+
+/** Torna a bozza (utile se segnato per errore). */
+export async function markAsDraft(id) {
+  await readyDb();
+  const [category, slug] = String(id).split("/");
+  if (!category || !slug) throw new Error(`Id non valido: ${id}`);
+
+  const sql = getSql();
+  await sql`
+    INSERT INTO instagram_posts (id, category, slug, status, published_at, updated_at)
+    VALUES (${id}, ${category}, ${slug}, 'draft', NULL, NOW())
+    ON CONFLICT (id) DO UPDATE SET
+      status = 'draft',
+      published_at = NULL,
+      updated_at = NOW()
+  `;
+}
+
 /**
  * Seed una tantum: crea bozze / completa scheduled_for dalle date legacy
  * senza sovrascrivere date già presenti in DB.

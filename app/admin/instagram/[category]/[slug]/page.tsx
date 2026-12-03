@@ -11,6 +11,7 @@ import {
   instagramSchedule,
 } from "@/lib/instagram-schedule";
 import { LoginForm, LogoutButton, PublishForm } from "../../forms";
+import { PublishStatusForm } from "../../publish-status-form";
 import { ReelForm } from "../../reel-form";
 import { ScheduleDateForm } from "../../schedule-date-form";
 
@@ -164,6 +165,13 @@ export default async function InstagramPreviewPage({
           ) : null}
         </p>
       ) : null}
+      <div className="mt-4">
+        <PublishStatusForm
+          id={`${category}/${slug}`}
+          published={saved?.status === "published"}
+          returnTo="detail"
+        />
+      </div>
       {draftError ? <p className="mt-6 text-sm text-red-700">{draftError}</p> : null}
       {draft ? (
         <div className="mt-8 grid gap-8 md:grid-cols-[minmax(0,280px)_1fr]">

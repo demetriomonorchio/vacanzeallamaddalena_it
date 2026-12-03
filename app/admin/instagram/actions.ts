@@ -82,3 +82,35 @@ export async function updateReel(formData: FormData) {
   }
   redirect("/admin/instagram");
 }
+
+export async function markPublished(formData: FormData) {
+  if (!(await isAdmin())) redirect("/admin/instagram");
+  const id = String(formData.get("id") ?? "");
+  const [category, slug] = id.split("/");
+  if (!category || !slug) redirect("/admin/instagram");
+
+  const lib = await igLib();
+  await lib.markAsPublished(id);
+  revalidatePath("/admin/instagram");
+  revalidatePath(`/admin/instagram/${category}/${slug}`);
+  if (String(formData.get("returnTo") ?? "") === "detail") {
+    redirect(`/admin/instagram/${category}/${slug}`);
+  }
+  redirect("/admin/instagram");
+}
+
+export async function markDraft(formData: FormData) {
+  if (!(await isAdmin())) redirect("/admin/instagram");
+  const id = String(formData.get("id") ?? "");
+  const [category, slug] = id.split("/");
+  if (!category || !slug) redirect("/admin/instagram");
+
+  const lib = await igLib();
+  await lib.markAsDraft(id);
+  revalidatePath("/admin/instagram");
+  revalidatePath(`/admin/instagram/${category}/${slug}`);
+  if (String(formData.get("returnTo") ?? "") === "detail") {
+    redirect(`/admin/instagram/${category}/${slug}`);
+  }
+  redirect("/admin/instagram");
+}

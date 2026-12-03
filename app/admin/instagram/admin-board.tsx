@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { LogoutButton } from "./forms";
+import { PublishStatusForm } from "./publish-status-form";
 import { ReelBadge } from "./reel-form";
 import { ScheduleDateForm } from "./schedule-date-form";
 
@@ -97,7 +98,10 @@ function PostRow({ post }: { post: BoardPost }) {
           <ReelBadge status={post.reelStatus} />
         </div>
       </div>
-      <ScheduleDateForm id={post.id} date={post.scheduledFor ?? ""} />
+      <div className="flex flex-wrap items-center gap-2">
+        <ScheduleDateForm id={post.id} date={post.scheduledFor ?? ""} />
+        <PublishStatusForm id={post.id} published={post.kind === "published"} />
+      </div>
     </li>
   );
 }
@@ -318,7 +322,10 @@ export function AdminBoard({
                       <ReelBadge status={post.reelStatus} />
                     </div>
                   </div>
-                  <ScheduleDateForm id={post.id} date={post.scheduledFor ?? ""} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ScheduleDateForm id={post.id} date={post.scheduledFor ?? ""} />
+                    <PublishStatusForm id={post.id} published={post.kind === "published"} />
+                  </div>
                 </li>
               ))}
             </ul>

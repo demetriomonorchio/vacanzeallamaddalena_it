@@ -55,6 +55,8 @@ type IgLib = {
   ensureSectionPostsSeeded: (startISO?: string) => Promise<{ created: number; total: number }>;
   updateScheduledFor: (id: string, date: string) => Promise<void>;
   updateReel: (id: string, reelStatus: string, reelNotes: string) => Promise<void>;
+  markAsPublished: (id: string, publishedAtIso?: string) => Promise<void>;
+  markAsDraft: (id: string) => Promise<void>;
 };
 
 export function adminSecret() {
