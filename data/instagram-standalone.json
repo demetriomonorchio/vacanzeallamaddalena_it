@@ -1,0 +1,26 @@
+[
+  {
+    "category": "consapevolezza",
+    "slug": "rispetto-ambiente",
+    "title": "Il Paradiso non merita un filtro",
+    "excerpt": "Guida pratica per proteggere spiagge e mare dai mozziconi: numeri reali e azioni semplici da applicare subito.",
+    "imageFolder": ["utilities", "ecologia"],
+    "imageBasename": "il-decalogo-del"
+  },
+  {
+    "category": "consapevolezza",
+    "slug": "tramonto-responsabile",
+    "title": "Il tramonto perfetto, senza bottiglie",
+    "excerpt": "Guida pratica per goderti il tramonto a La Maddalena in modo responsabile, senza lasciare vetro sulle scogliere.",
+    "imageFolder": ["utilities", "ecologia"],
+    "imageBasename": "il-decalogo-tur"
+  },
+  {
+    "category": "consapevolezza",
+    "slug": "bandiere-blu-2026-sardegna",
+    "title": "Bandiere Blu 2026 in Sardegna",
+    "excerpt": "Diciassette località premiate dalla FEE, con Teulada new entry: l'elenco per aree e cosa significa per chi ama il mare.",
+    "imageFolder": ["utilities", "ecologia"],
+    "imageBasename": "bandiere-blu-2026-sardegna"
+  }
+]

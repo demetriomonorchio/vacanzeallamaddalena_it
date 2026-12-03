@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import { guidesByCategory, type Category } from "@/lib/categories";
+import standalonePosts from "@/data/instagram-standalone.json";
 
 const COOKIE = "ig_admin";
 
@@ -25,11 +26,19 @@ export type IgDraft = {
   permalink?: string;
   facebookPermalink?: string;
   scheduledFor?: string;
+  reelStatus?: "skip" | "todo" | "done";
+  reelNotes?: string;
   updatedAt?: string;
   publishedAt?: string;
 };
 
 type ScheduleSlot = { date: string; category: string; slug: string };
+type ReelSeed = {
+  category: string;
+  slug: string;
+  status: "skip" | "todo" | "done";
+  notes: string;
+};
 
 type IgLib = {
   loadGuides: () => IgGuide[];
@@ -37,7 +46,9 @@ type IgLib = {
   readQueue: () => Promise<{ items: IgDraft[] }>;
   publishDraft: (item: IgDraft) => Promise<{ permalink: string; facebookPermalink: string }>;
   ensureScheduleSeeded: (slots: readonly ScheduleSlot[]) => Promise<void>;
+  ensureReelSeeded: (seeds: readonly ReelSeed[]) => Promise<void>;
   updateScheduledFor: (id: string, date: string) => Promise<void>;
+  updateReel: (id: string, reelStatus: string, reelNotes: string) => Promise<void>;
 };
 
 export function adminSecret() {
@@ -72,7 +83,7 @@ export function adminCookie(secret: string) {
 }
 
 function guideList(): IgGuide[] {
-  return (Object.keys(guidesByCategory) as Category[]).flatMap((category) =>
+  const guides: IgGuide[] = (Object.keys(guidesByCategory) as Category[]).flatMap((category) =>
     guidesByCategory[category].map((guide) => ({
       category,
       slug: guide.slug,
@@ -80,6 +91,15 @@ function guideList(): IgGuide[] {
       excerpt: guide.excerpt.it,
     }))
   );
+  for (const item of standalonePosts) {
+    guides.push({
+      category: item.category,
+      slug: item.slug,
+      title: item.title,
+      excerpt: item.excerpt,
+    });
+  }
+  return guides;
 }
 
 export async function igLib(): Promise<IgLib> {

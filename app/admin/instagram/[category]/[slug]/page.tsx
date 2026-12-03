@@ -5,9 +5,11 @@ import { adminSecret, igLib, isAdmin } from "@/lib/instagram-admin";
 import {
   formatPublishedAt,
   formatPublishLong,
+  instagramReelSeed,
   instagramSchedule,
 } from "@/lib/instagram-schedule";
 import { LoginForm, LogoutButton, PublishForm } from "../../forms";
+import { ReelForm } from "../../reel-form";
 import { ScheduleDateForm } from "../../schedule-date-form";
 
 export const metadata: Metadata = {
@@ -18,7 +20,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const CATEGORIES = new Set(["isole", "attivita", "guida", "utilities"]);
+const CATEGORIES = new Set(["isole", "attivita", "guida", "utilities", "consapevolezza"]);
 
 export default async function InstagramPreviewPage({
   params,
@@ -45,6 +47,7 @@ export default async function InstagramPreviewPage({
 
   const lib = await igLib();
   await lib.ensureScheduleSeeded(instagramSchedule);
+  await lib.ensureReelSeeded(instagramReelSeed);
   const guide = lib.loadGuides().find((item) => item.category === category && item.slug === slug);
   if (!guide) notFound();
 
@@ -111,6 +114,11 @@ export default async function InstagramPreviewPage({
             {saved?.status === "published" && saved.facebookPermalink ? null : (
               <PublishForm id={draft.id} />
             )}
+            <ReelForm
+              id={`${category}/${slug}`}
+              status={saved?.reelStatus || "skip"}
+              notes={saved?.reelNotes || ""}
+            />
           </div>
         </div>
       ) : null}

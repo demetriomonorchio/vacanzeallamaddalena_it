@@ -60,3 +60,25 @@ export async function updateScheduleDate(formData: FormData) {
   revalidatePath(`/admin/instagram/${category}/${slug}`);
   redirect("/admin/instagram");
 }
+
+export async function updateReel(formData: FormData) {
+  if (!(await isAdmin())) {
+    redirect("/admin/instagram");
+  }
+  const id = String(formData.get("id") ?? "");
+  const reelStatus = String(formData.get("reelStatus") ?? "skip");
+  const reelNotes = String(formData.get("reelNotes") ?? "");
+  const [category, slug] = id.split("/");
+  if (!category || !slug || !["skip", "todo", "done"].includes(reelStatus)) {
+    redirect("/admin/instagram");
+  }
+
+  const lib = await igLib();
+  await lib.updateReel(id, reelStatus, reelNotes);
+  revalidatePath("/admin/instagram");
+  revalidatePath(`/admin/instagram/${category}/${slug}`);
+  if (String(formData.get("returnTo") ?? "") === "detail") {
+    redirect(`/admin/instagram/${category}/${slug}`);
+  }
+  redirect("/admin/instagram");
+}

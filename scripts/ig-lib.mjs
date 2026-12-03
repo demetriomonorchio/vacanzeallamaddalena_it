@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { neon } from "@neondatabase/serverless";
 import imageRels from "../data/image-index.json" with { type: "json" };
+import standalonePosts from "../data/instagram-standalone.json" with { type: "json" };
 
 const IMAGE_RELS = new Set(imageRels);
 
@@ -51,6 +52,8 @@ function rowToItem(row) {
     permalink: row.permalink || undefined,
     facebookPermalink: row.facebook_permalink || undefined,
     scheduledFor: toDateOnly(row.scheduled_for),
+    reelStatus: row.reel_status || "skip",
+    reelNotes: row.reel_notes || "",
     publishedAt: row.published_at
       ? new Date(row.published_at).toISOString()
       : undefined,
@@ -77,11 +80,15 @@ export async function ensureInstagramTable() {
       permalink TEXT,
       facebook_permalink TEXT,
       scheduled_for DATE,
+      reel_status TEXT NOT NULL DEFAULT 'skip',
+      reel_notes TEXT,
       published_at TIMESTAMPTZ,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
   await sql`ALTER TABLE instagram_posts ADD COLUMN IF NOT EXISTS scheduled_for DATE`;
+  await sql`ALTER TABLE instagram_posts ADD COLUMN IF NOT EXISTS reel_status TEXT NOT NULL DEFAULT 'skip'`;
+  await sql`ALTER TABLE instagram_posts ADD COLUMN IF NOT EXISTS reel_notes TEXT`;
 }
 
 const CATEGORY_TAG = {
@@ -89,7 +96,28 @@ const CATEGORY_TAG = {
   attivita: "#VacanzeInSardegna",
   guida: "#MareSardegna",
   utilities: "#VacanzeInSardegna",
+  consapevolezza: "#TurismoConsapevole",
 };
+
+export function isStandaloneGuide(guide) {
+  return guide?.category === "consapevolezza";
+}
+
+export function pageUrlFor(guide) {
+  if (isStandaloneGuide(guide)) return `${SITE}/it/${guide.slug}`;
+  return `${SITE}/it/${guide.category}/${guide.slug}`;
+}
+
+export function contentPathFor(guide) {
+  if (isStandaloneGuide(guide)) {
+    return path.join(process.cwd(), "content", "it", `${guide.slug}.md`);
+  }
+  return path.join(process.cwd(), "content", "it", guide.category, `${guide.slug}.md`);
+}
+
+function standaloneMeta(slug) {
+  return standalonePosts.find((item) => item.slug === slug) || null;
+}
 
 const FILL_TAGS = [
   "#LaMaddalena",
@@ -186,6 +214,15 @@ export function loadGuides() {
         excerpt: match[3],
       });
     }
+  }
+
+  for (const item of standalonePosts) {
+    guides.push({
+      category: item.category,
+      slug: item.slug,
+      title: item.title,
+      excerpt: item.excerpt,
+    });
   }
   return guides;
 }
@@ -304,6 +341,20 @@ export function findImage(category, slug, basename) {
   return null;
 }
 
+function findGuideImage(guide, basename) {
+  const meta = isStandaloneGuide(guide) ? standaloneMeta(guide.slug) : null;
+  const folder = meta?.imageFolder;
+  const preferred = meta?.imageBasename;
+  if (preferred) {
+    const preferredUrl = folder
+      ? findImage(folder[0], folder[1], preferred)
+      : findImage(guide.category, guide.slug, preferred);
+    if (preferredUrl) return preferredUrl;
+  }
+  if (folder) return findImage(folder[0], folder[1], basename);
+  return findImage(guide.category, guide.slug, basename);
+}
+
 export function buildCaption({ title, paragraph, pageUrl, author, authorLink, hashtags }) {
   const lines = [title, "", paragraph, "", "Guida completa:", pageUrl];
   if (author) {
@@ -321,7 +372,7 @@ export async function readQueue() {
     SELECT
       id, category, slug, status, image_url, page_url, author, author_link,
       hashtags, caption, permalink, facebook_permalink, scheduled_for,
-      published_at, updated_at
+      reel_status, reel_notes, published_at, updated_at
     FROM instagram_posts
     ORDER BY scheduled_for ASC NULLS LAST, COALESCE(published_at, updated_at) DESC
   `;
@@ -338,11 +389,13 @@ export async function saveQueueItem(item) {
   await readyDb();
   const sql = getSql();
   const hashtags = JSON.stringify(item.hashtags || []);
+  const hasReelStatus = Object.hasOwn(item, "reelStatus") && item.reelStatus != null;
+  const hasReelNotes = Object.hasOwn(item, "reelNotes");
   await sql`
     INSERT INTO instagram_posts (
       id, category, slug, status, image_url, page_url, author, author_link,
       hashtags, caption, permalink, facebook_permalink, scheduled_for,
-      published_at, updated_at
+      reel_status, reel_notes, published_at, updated_at
     ) VALUES (
       ${item.id},
       ${item.category},
@@ -357,6 +410,8 @@ export async function saveQueueItem(item) {
       ${item.permalink || null},
       ${item.facebookPermalink || null},
       ${item.scheduledFor || null},
+      ${hasReelStatus ? item.reelStatus : "skip"},
+      ${hasReelNotes ? item.reelNotes || null : null},
       ${item.publishedAt ? new Date(item.publishedAt) : null},
       ${item.updatedAt ? new Date(item.updatedAt) : new Date()}
     )
@@ -373,6 +428,8 @@ export async function saveQueueItem(item) {
       permalink = EXCLUDED.permalink,
       facebook_permalink = EXCLUDED.facebook_permalink,
       scheduled_for = COALESCE(EXCLUDED.scheduled_for, instagram_posts.scheduled_for),
+      reel_status = CASE WHEN ${hasReelStatus} THEN EXCLUDED.reel_status ELSE instagram_posts.reel_status END,
+      reel_notes = CASE WHEN ${hasReelNotes} THEN EXCLUDED.reel_notes ELSE instagram_posts.reel_notes END,
       published_at = EXCLUDED.published_at,
       updated_at = EXCLUDED.updated_at
   `;
@@ -420,13 +477,70 @@ export async function ensureScheduleSeeded(slots) {
       status: "draft",
       scheduledFor: slot.date,
       imageUrl: "",
-      pageUrl: `${SITE}/it/${slot.category}/${slot.slug}`,
+      pageUrl: pageUrlFor(slot),
       author: "",
       authorLink: "",
       hashtags: [],
       caption: "",
       updatedAt: new Date().toISOString(),
     });
+  }
+}
+
+const REEL_STATUSES = new Set(["skip", "todo", "done"]);
+
+/** Aggiorna solo stato/note Reel (nessuna pubblicazione automatica). */
+export async function updateReel(id, reelStatus, reelNotes) {
+  await readyDb();
+  const [category, slug] = String(id).split("/");
+  if (!category || !slug) throw new Error(`Id non valido: ${id}`);
+  if (!REEL_STATUSES.has(reelStatus)) throw new Error(`Stato Reel non valido: ${reelStatus}`);
+
+  const sql = getSql();
+  const notes = String(reelNotes ?? "").trim() || null;
+  await sql`
+    INSERT INTO instagram_posts (id, category, slug, status, reel_status, reel_notes, updated_at)
+    VALUES (${id}, ${category}, ${slug}, 'draft', ${reelStatus}, ${notes}, NOW())
+    ON CONFLICT (id) DO UPDATE SET
+      reel_status = EXCLUDED.reel_status,
+      reel_notes = EXCLUDED.reel_notes,
+      updated_at = NOW()
+  `;
+}
+
+/**
+ * Seed Reel: applica status/notes solo se la riga non ha ancora note
+ * e lo status è ancora il default skip (non sovrascrive scelte utente).
+ */
+export async function ensureReelSeeded(seeds) {
+  const queue = await readQueue();
+  const byId = new Map(queue.items.map((item) => [item.id, item]));
+
+  for (const seed of seeds) {
+    const id = `${seed.category}/${seed.slug}`;
+    const existing = byId.get(id);
+    if (!existing) {
+      await saveQueueItem({
+        id,
+        category: seed.category,
+        slug: seed.slug,
+        status: "draft",
+        reelStatus: seed.status,
+        reelNotes: seed.notes || "",
+        imageUrl: "",
+        pageUrl: pageUrlFor(seed),
+        author: "",
+        authorLink: "",
+        hashtags: [],
+        caption: "",
+        updatedAt: new Date().toISOString(),
+      });
+      continue;
+    }
+    const untouched = (!existing.reelNotes || existing.reelNotes === "") && existing.reelStatus === "skip";
+    if (!untouched) continue;
+    if (seed.status === "skip" && !seed.notes) continue;
+    await updateReel(id, seed.status, seed.notes || "");
   }
 }
 
@@ -444,22 +558,16 @@ export function readEnv(name) {
 }
 
 export function buildDraft(guide) {
-  const mdPath = path.join(
-    process.cwd(),
-    "content",
-    "it",
-    guide.category,
-    `${guide.slug}.md`
-  );
+  const mdPath = contentPathFor(guide);
   if (!fs.existsSync(mdPath)) {
-    throw new Error(`File non trovato: content/it/${guide.category}/${guide.slug}.md`);
+    throw new Error(`File non trovato: ${path.relative(process.cwd(), mdPath)}`);
   }
   const raw = fs.readFileSync(mdPath, "utf8");
   const section = firstSection(raw);
   if (!section.paragraph || !section.basename) {
     throw new Error("Nella guida manca il primo paragrafo o il primo titolo di sezione.");
   }
-  const imageUrl = findImage(guide.category, guide.slug, section.basename);
+  const imageUrl = findGuideImage(guide, section.basename);
   if (!imageUrl) throw new Error(`Foto non trovata per ${section.basename}`);
 
   const meta = parseFrontmatter(raw);
@@ -467,7 +575,7 @@ export function buildDraft(guide) {
   const author = credit.author || meta.author || "";
   const authorLink = credit.authorLink || meta.authorLink || "";
   const hashtags = buildHashtags(guide.excerpt, guide.category);
-  const pageUrl = `${SITE}/it/${guide.category}/${guide.slug}`;
+  const pageUrl = pageUrlFor(guide);
   const caption = buildCaption({
     title: guide.title,
     paragraph: section.paragraph,
@@ -618,7 +726,7 @@ export async function syncPublishedFromNetworks(guides) {
     if (existing?.status === "published" && existing.permalink && existing.facebookPermalink) {
       continue;
     }
-    const pageUrl = existing?.pageUrl || `${SITE}/it/${guide.category}/${guide.slug}`;
+    const pageUrl = existing?.pageUrl || pageUrlFor(guide);
     let permalink = existing?.permalink || "";
     let facebookPermalink = existing?.facebookPermalink || "";
     if (!permalink) permalink = await findInstagramPermalink(pageUrl);
@@ -662,6 +770,8 @@ export async function publishDraft(item) {
   const base = {
     ...item,
     scheduledFor: item.scheduledFor || existing?.scheduledFor,
+    reelStatus: item.reelStatus || existing?.reelStatus,
+    reelNotes: item.reelNotes ?? existing?.reelNotes,
   };
 
   if (!permalink && item.pageUrl) permalink = await findInstagramPermalink(item.pageUrl);

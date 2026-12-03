@@ -4,10 +4,12 @@ import { adminSecret, igLib, isAdmin, type IgDraft } from "@/lib/instagram-admin
 import {
   formatPublishedAt,
   formatPublishWhen,
+  instagramReelSeed,
   instagramSchedule,
   romeToday,
 } from "@/lib/instagram-schedule";
 import { LoginForm, LogoutButton } from "./forms";
+import { ReelBadge } from "./reel-form";
 import { ScheduleDateForm } from "./schedule-date-form";
 
 export const metadata: Metadata = {
@@ -22,6 +24,7 @@ const LABELS: Record<string, string> = {
   attivita: "Attività",
   guida: "Guida",
   utilities: "Utilità",
+  consapevolezza: "Consapevolezza",
 };
 
 function StatusLabel({
@@ -80,6 +83,7 @@ export default async function InstagramAdminPage() {
 
   const lib = await igLib();
   await lib.ensureScheduleSeeded(instagramSchedule);
+  await lib.ensureReelSeeded(instagramReelSeed);
   const guides = lib.loadGuides();
   const queue = await lib.readQueue();
   const byId = new Map(queue.items.map((item: IgDraft) => [item.id, item]));
@@ -88,7 +92,7 @@ export default async function InstagramAdminPage() {
     .sort((a: IgDraft, b: IgDraft) =>
       (a.scheduledFor ?? "").localeCompare(b.scheduledFor ?? "")
     );
-  const groups = ["isole", "attivita", "guida", "utilities"];
+  const groups = ["isole", "attivita", "guida", "utilities", "consapevolezza"];
   const today = romeToday();
   const titleById = new Map(
     guides.map((guide) => [`${guide.category}/${guide.slug}`, guide.title])
@@ -101,7 +105,8 @@ export default async function InstagramAdminPage() {
         <LogoutButton />
       </div>
       <p className="mt-2 text-sm text-slate/70">
-        Cambia la data nel campo, poi premi <strong>Salva</strong>. Orario di riferimento 19:00.
+        Cambia la data e premi <strong>Salva</strong>. I Reel si gestiscono nella scheda del post
+        (montaggio manuale). Orario di riferimento 19:00.
       </p>
 
       <section className="mt-8">
@@ -115,9 +120,14 @@ export default async function InstagramAdminPage() {
                 key={item.id}
                 className="flex flex-wrap items-center justify-between gap-3 py-3"
               >
-                <Link href={`/admin/instagram/${item.id}`} className="min-w-0 hover:underline">
-                  {title}
-                </Link>
+                <div className="min-w-0">
+                  <Link href={`/admin/instagram/${item.id}`} className="hover:underline">
+                    {title}
+                  </Link>
+                  <div className="mt-0.5">
+                    <ReelBadge status={item.reelStatus} />
+                  </div>
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <ScheduleDateForm id={item.id} date={date} />
                   <StatusLabel item={item} today={today} />
@@ -150,6 +160,7 @@ export default async function InstagramAdminPage() {
                         {guide.title}
                       </Link>
                       <div className="flex flex-wrap items-center gap-2">
+                        <ReelBadge status={row?.reelStatus} />
                         <ScheduleDateForm id={id} date={row?.scheduledFor ?? ""} />
                         <StatusLabel item={row} today={today} />
                       </div>
