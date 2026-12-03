@@ -1,5 +1,6 @@
 [
-  { "category": "isole", "slug": "caprera" },
+  { "category": "isole", "slug": "*" },
   { "category": "attivita", "slug": "*" },
-  { "category": "guida", "slug": "*" }
+  { "category": "guida", "slug": "*" },
+  { "category": "utilities", "slug": "*" }
 ]

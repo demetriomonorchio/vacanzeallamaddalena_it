@@ -13,11 +13,8 @@ export const instagramSchedule = [
   { date: "2026-11-10", category: "isole", slug: "spiagge-budelli-spargi" },
   { date: "2026-11-14", category: "guida", slug: "venti" },
   { date: "2026-11-17", category: "isole", slug: "isole-minori" },
-  // utilities ancora come articolo intero
-  { date: "2026-11-22", category: "utilities", slug: "parco-nazionale" },
-  { date: "2026-12-02", category: "utilities", slug: "vivere-il-borgo" },
-  { date: "2026-12-09", category: "utilities", slug: "ecologia" },
-  { date: "2026-12-13", category: "utilities", slug: "servizi" },
+  // isole (tranne storici pubblicati) + attività + guida + utilities:
+  // post per sezione → seed dinamico (ensureSectionPostsSeeded)
   // consapevolezza: 3 post per articolo (sezioni)
   { date: "2026-12-16", category: "consapevolezza", slug: "rispetto-ambiente-numeri" },
   { date: "2026-12-18", category: "consapevolezza", slug: "rispetto-ambiente-perche" },
