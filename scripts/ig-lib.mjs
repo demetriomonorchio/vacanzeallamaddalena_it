@@ -1012,7 +1012,11 @@ async function publishFacebook(item) {
   });
   const json = await res.json();
   if (json.error || !json.id) throw new Error(apiError(json));
-  return facebookPostUrl(json.post_id);
+  const permalink = facebookPostUrl(json.post_id);
+  if (permalink) return permalink;
+  // A volte Graph restituisce solo id foto senza post_id
+  if (json.post_id) return `https://www.facebook.com/${json.post_id}`;
+  throw new Error("Facebook: post creato ma senza permalink (manca post_id)");
 }
 
 /** Segna come pubblicati i post già presenti su IG/FB ma assenti/incompleti nel DB. */
@@ -1060,11 +1064,18 @@ export async function syncPublishedFromNetworks(guides) {
 export async function publishDraft(item) {
   const queue = await readQueue();
   const existing = queue.items.find((row) => row.id === item.id);
-  if (existing?.status === "published" && existing.facebookPermalink) {
-    throw new Error(`Già pubblicato: ${existing.permalink || existing.id}`);
+  // Completo solo se abbiamo già entrambi i permalink salvati in coda
+  if (
+    existing?.status === "published" &&
+    existing.permalink &&
+    existing.facebookPermalink
+  ) {
+    throw new Error(`Già pubblicato: ${existing.permalink}`);
   }
 
-  let permalink = existing?.status === "published" ? existing.permalink || "" : "";
+  // Riprendi solo i link già salvati su QUESTO draft (mai cercare post vecchi su IG/FB:
+  // un pageUrl ripetuto faceva saltare Instagram e pubblicare solo Facebook).
+  let permalink = existing?.permalink || "";
   let facebookPermalink = existing?.facebookPermalink || "";
   const publishedAt = existing?.publishedAt || new Date().toISOString();
   const updatedAt = new Date().toISOString();
@@ -1074,20 +1085,6 @@ export async function publishDraft(item) {
     reelStatus: item.reelStatus || existing?.reelStatus,
     reelNotes: item.reelNotes ?? existing?.reelNotes,
   };
-
-  if (!permalink && item.pageUrl) permalink = await findInstagramPermalink(item.pageUrl);
-  if (!facebookPermalink && item.pageUrl) facebookPermalink = await findFacebookPermalink(item.pageUrl);
-  if (permalink && facebookPermalink) {
-    await saveQueueItem({
-      ...base,
-      status: "published",
-      permalink,
-      facebookPermalink,
-      publishedAt,
-      updatedAt,
-    });
-    return { permalink, facebookPermalink };
-  }
 
   if (!permalink) {
     permalink = await publishInstagram(item);
@@ -1106,7 +1103,9 @@ export async function publishDraft(item) {
       facebookPermalink = await publishFacebook(item);
     } catch (error) {
       const message = error instanceof Error ? error.message : "errore Facebook";
-      throw new Error(`Instagram pubblicato. Facebook: ${message}`);
+      throw new Error(
+        `Instagram ok (${permalink}). Facebook non pubblicato: ${message}. Riprova Pubblica per completare FB.`
+      );
     }
     await saveQueueItem({
       ...base,
