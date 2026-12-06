@@ -719,7 +719,7 @@ export async function markAsPublished(id, publishedAtIso) {
   `;
 }
 
-/** Torna a bozza (utile se segnato per errore). */
+/** Torna a bozza (utile se segnato per errore). Pulisce anche i permalink. */
 export async function markAsDraft(id) {
   await readyDb();
   const [category, slug] = String(id).split("/");
@@ -727,13 +727,82 @@ export async function markAsDraft(id) {
 
   const sql = getSql();
   await sql`
-    INSERT INTO instagram_posts (id, category, slug, status, published_at, updated_at)
-    VALUES (${id}, ${category}, ${slug}, 'draft', NULL, NOW())
+    INSERT INTO instagram_posts (id, category, slug, status, published_at, permalink, facebook_permalink, updated_at)
+    VALUES (${id}, ${category}, ${slug}, 'draft', NULL, NULL, NULL, NOW())
     ON CONFLICT (id) DO UPDATE SET
       status = 'draft',
       published_at = NULL,
+      permalink = NULL,
+      facebook_permalink = NULL,
       updated_at = NOW()
   `;
+}
+
+/**
+ * Rimuove permalink IG/FB ereditati da altri post (stesso URL su id diversi).
+ * Tiene il link solo sul post “proprietario” più vecchio / articolo intero.
+ */
+export async function clearStolenNetworkLinks() {
+  await readyDb();
+  const sql = getSql();
+  const rows = await sql`
+    SELECT id, permalink, facebook_permalink, published_at, updated_at
+    FROM instagram_posts
+    WHERE permalink IS NOT NULL OR facebook_permalink IS NOT NULL
+  `;
+
+  const byIg = new Map();
+  const byFb = new Map();
+  for (const row of rows) {
+    if (row.permalink) {
+      const list = byIg.get(row.permalink) || [];
+      list.push(row);
+      byIg.set(row.permalink, list);
+    }
+    if (row.facebook_permalink) {
+      const list = byFb.get(row.facebook_permalink) || [];
+      list.push(row);
+      byFb.set(row.facebook_permalink, list);
+    }
+  }
+
+  const ownerKey = (row) => {
+    // Preferisci articolo intero (senza --) e published_at più vecchio.
+    const section = row.id.includes("--") ? 1 : 0;
+    const t = row.published_at ? new Date(row.published_at).getTime() : Number.MAX_SAFE_INTEGER;
+    return `${section}:${t}:${row.id}`;
+  };
+
+  let cleared = 0;
+  for (const [, list] of byIg) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => ownerKey(a).localeCompare(ownerKey(b)));
+    const owner = list[0];
+    for (const row of list.slice(1)) {
+      await sql`
+        UPDATE instagram_posts
+        SET permalink = NULL, updated_at = NOW()
+        WHERE id = ${row.id}
+      `;
+      cleared += 1;
+      console.log(`IG link tolto da ${row.id} (resta su ${owner.id})`);
+    }
+  }
+  for (const [, list] of byFb) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => ownerKey(a).localeCompare(ownerKey(b)));
+    const owner = list[0];
+    for (const row of list.slice(1)) {
+      await sql`
+        UPDATE instagram_posts
+        SET facebook_permalink = NULL, updated_at = NOW()
+        WHERE id = ${row.id}
+      `;
+      cleared += 1;
+      console.log(`FB link tolto da ${row.id} (resta su ${owner.id})`);
+    }
+  }
+  return { cleared };
 }
 
 /**
@@ -906,7 +975,16 @@ function apiError(payload) {
   return [payload.error.code, payload.error.message].filter(Boolean).join(" | ");
 }
 
-async function findInstagramPermalink(pageUrl) {
+/** Match stretto: URL pagina + prima riga caption (evita sezioni che condividono pageUrl). */
+function captionMatchesPost(caption, pageUrl, titleLine) {
+  const text = caption || "";
+  if (!pageUrl || !text.includes(pageUrl)) return false;
+  if (!titleLine) return true;
+  const first = text.split("\n")[0].trim();
+  return first === titleLine.trim() || text.startsWith(`${titleLine.trim()}\n`);
+}
+
+async function findInstagramPermalink(pageUrl, titleLine = "") {
   const token = readEnv("INSTAGRAM_ACCESS_TOKEN");
   const userId = readEnv("INSTAGRAM_USER_ID");
   const res = await fetch(
@@ -915,11 +993,13 @@ async function findInstagramPermalink(pageUrl) {
   );
   const json = await res.json();
   if (json.error) return "";
-  const hit = (json.data || []).find((row) => (row.caption || "").includes(pageUrl));
+  const hit = (json.data || []).find((row) =>
+    captionMatchesPost(row.caption, pageUrl, titleLine)
+  );
   return hit?.permalink || "";
 }
 
-async function findFacebookPermalink(pageUrl) {
+async function findFacebookPermalink(pageUrl, titleLine = "") {
   const pageId = readEnv("FACEBOOK_PAGE_ID");
   const token = readEnv("FACEBOOK_PAGE_ACCESS_TOKEN");
   const res = await fetch(
@@ -928,7 +1008,9 @@ async function findFacebookPermalink(pageUrl) {
   );
   const json = await res.json();
   if (json.error) return "";
-  const hit = (json.data || []).find((row) => (row.message || "").includes(pageUrl));
+  const hit = (json.data || []).find((row) =>
+    captionMatchesPost(row.message, pageUrl, titleLine)
+  );
   return hit?.permalink_url || "";
 }
 
@@ -1032,10 +1114,12 @@ export async function syncPublishedFromNetworks(guides) {
       continue;
     }
     const pageUrl = existing?.pageUrl || pageUrlFor(guide);
+    const titleLine = (existing?.caption || guide.title || "").split("\n")[0].trim();
     let permalink = existing?.permalink || "";
     let facebookPermalink = existing?.facebookPermalink || "";
-    if (!permalink) permalink = await findInstagramPermalink(pageUrl);
-    if (!facebookPermalink) facebookPermalink = await findFacebookPermalink(pageUrl);
+    // Match anche sulla prima riga: i post sezione condividono pageUrl con l'articolo intero.
+    if (!permalink) permalink = await findInstagramPermalink(pageUrl, titleLine);
+    if (!facebookPermalink) facebookPermalink = await findFacebookPermalink(pageUrl, titleLine);
     if (!permalink && !facebookPermalink) continue;
 
     const publishedAt = existing?.publishedAt || new Date().toISOString();
@@ -1061,22 +1145,47 @@ export async function syncPublishedFromNetworks(guides) {
   return synced;
 }
 
+/**
+ * Permalink riusabili solo se appartengono a QUESTO id.
+ * Se lo stesso link è su un altro post (es. articolo intero), lo scarta:
+ * così le sezioni non saltano Instagram riprendendo un post vecchio.
+ */
+async function reusableNetworkLinks(existing) {
+  if (!existing) return { permalink: "", facebookPermalink: "" };
+
+  const queue = await readQueue();
+  let permalink = existing.permalink || "";
+  let facebookPermalink = existing.facebookPermalink || "";
+
+  if (
+    permalink &&
+    queue.items.some((row) => row.id !== existing.id && row.permalink === permalink)
+  ) {
+    permalink = "";
+  }
+  if (
+    facebookPermalink &&
+    queue.items.some(
+      (row) => row.id !== existing.id && row.facebookPermalink === facebookPermalink
+    )
+  ) {
+    facebookPermalink = "";
+  }
+  return { permalink, facebookPermalink };
+}
+
 export async function publishDraft(item) {
   const queue = await readQueue();
   const existing = queue.items.find((row) => row.id === item.id);
-  // Completo solo se abbiamo già entrambi i permalink salvati in coda
-  if (
-    existing?.status === "published" &&
-    existing.permalink &&
-    existing.facebookPermalink
-  ) {
-    throw new Error(`Già pubblicato: ${existing.permalink}`);
+  const reused = await reusableNetworkLinks(existing);
+
+  // Completo solo se abbiamo già entrambi i permalink validi di QUESTO post
+  if (existing?.status === "published" && reused.permalink && reused.facebookPermalink) {
+    throw new Error(`Già pubblicato: ${reused.permalink}`);
   }
 
-  // Riprendi solo i link già salvati su QUESTO draft (mai cercare post vecchi su IG/FB:
-  // un pageUrl ripetuto faceva saltare Instagram e pubblicare solo Facebook).
-  let permalink = existing?.permalink || "";
-  let facebookPermalink = existing?.facebookPermalink || "";
+  let permalink = reused.permalink;
+  let facebookPermalink = reused.facebookPermalink;
   const publishedAt = existing?.publishedAt || new Date().toISOString();
   const updatedAt = new Date().toISOString();
   const base = {
